@@ -1,0 +1,746 @@
+1. R Code (Bibliometrix Setup)
+# ==============================================================================
+# Bibliometrix Environment Setup
+# Description: Installs required packages and launches the Biblioshiny interface.
+# Note: Ensure you have an active internet connection for package installation.
+# ==============================================================================
+
+# Install 'pak' if not already installed (faster dependency resolution)
+if (!require("pak", quietly = TRUE)) {
+  install.packages("pak")
+}
+
+# Install 'bibliometrix' using pak
+# This package is used for scientometric analysis and bibliometrics
+pak::pkg_install("bibliometrix")
+
+# Load the library
+library(bibliometrix)
+
+# Launch the Shiny interactive interface
+# A browser window will open automatically
+biblioshiny()
+
+
+
+2. Python Code - Figure 2A (Production & Mean TC)
+import pandas as pd
+import matplotlib.pyplot as plt
+from matplotlib import rcParams
+import os
+
+# ----------------------------
+# 1. Global Configuration
+# ----------------------------
+# Set font to Times New Roman for publication quality
+rcParams['font.family'] = 'Times New Roman'
+rcParams['font.size'] = 15
+rcParams['axes.unicode_minus'] = False  # Fix minus sign display
+
+# ----------------------------
+# 2. Data Loading
+# ----------------------------
+# IMPORTANT: Update this path to match your local directory structure.
+# For GitHub compatibility, it is recommended to use relative paths 
+# or place data in a 'data/' folder within the repository.
+file_path = os.path.join('data', 'F2A.xlsx')  # Example relative path
+
+# Check if file exists to prevent errors
+if not os.path.exists(file_path):
+    raise FileNotFoundError(f"Data file not found at: {file_path}. Please update the file path.")
+
+df = pd.read_excel(file_path, sheet_name='Sheet1')
+
+# Standardize column names
+if 'Articles' in df.columns:
+    df.rename(columns={'Articles': 'Production'}, inplace=True)
+
+# Validate required columns
+required_cols = ['Year', 'Production', 'MeanTCperArt']
+for col in required_cols:
+    if col not in df.columns:
+        raise ValueError(f"Missing required column: '{col}'. Please check the Excel file.")
+
+# ----------------------------
+# 3. Plotting
+# ----------------------------
+fig, ax1 = plt.subplots(figsize=(10, 7))
+
+# Bar chart: Production
+color_bar = '#4682B4'  # SteelBlue
+bars = ax1.bar(
+    df['Year'],
+    df['Production'],
+    color=color_bar,
+    alpha=0.85,
+    edgecolor='black',
+    linewidth=0.8,
+    label='Production'
+)
+
+# Left Y-axis configuration
+ax1.set_xlabel('Year')
+ax1.set_ylabel('Productions')
+ax1.set_ylim(0, df['Production'].max() * 1.15)
+ax1.tick_params(axis='y', colors=color_bar)
+
+# Line chart: MeanTCperArt (Secondary Axis)
+ax2 = ax1.twinx()
+color_line = 'red'
+line, = ax2.plot(
+    df['Year'],
+    df['MeanTCperArt'],
+    color=color_line,
+    marker='o',
+    markersize=6,
+    linewidth=2,
+    label='MeanTCperArt'
+)
+
+# Right Y-axis configuration
+ax2.set_ylabel('MeanTCperArt')
+ax2.set_ylim(0, df['MeanTCperArt'].max() * 1.15)
+ax2.tick_params(axis='y', colors=color_line)
+
+# X-axis settings
+ax1.set_xticks(df['Year'])
+ax1.set_xticklabels(df['Year'], rotation=45, ha='right')
+
+# Add value labels on top of bars
+for i, v in enumerate(df['Production']):
+    ax1.text(
+        df['Year'].iloc[i],
+        v + df['Production'].max() * 0.02,
+        str(int(v)),
+        ha='center',
+        va='bottom',
+        fontweight='bold',
+        fontsize=14
+    )
+
+# ----------------------------
+# 4. Legend Configuration
+# ----------------------------
+from matplotlib.lines import Line2D
+legend_elements = [
+    Line2D([0], [0], color=color_bar, marker='s', linestyle='', markersize=10, label='Production'),
+    Line2D([0], [0], color=color_line, marker='o', linestyle='-', markersize=6, label='MeanTCperArt')
+]
+
+ax1.legend(
+    handles=legend_elements,
+    loc='upper center',
+    bbox_to_anchor=(0.5, -0.12),
+    ncol=2,
+    frameon=False,
+    fontsize=15
+)
+
+plt.tight_layout()
+
+# ----------------------------
+# 5. Save Output
+# ----------------------------
+# Define output directory (current directory by default)
+output_dir = 'output'
+os.makedirs(output_dir, exist_ok=True)
+output_base = os.path.join(output_dir, 'production_vs_mean_tc')
+
+# Save as TIFF (300 DPI, LZW compression)
+plt.savefig(
+    output_base + '.tiff',
+    dpi=300,
+    format='tiff',
+    bbox_inches='tight'
+)
+
+# Save as PDF (Vector format)
+plt.savefig(
+    output_base + '.pdf',
+    dpi=300,
+    format='pdf',
+    bbox_inches='tight'
+)
+
+print(f"✅ Images saved successfully to: {output_dir}/")
+print(f"   - {output_base}.tiff")
+print(f"   - {output_base}.pdf")
+
+plt.show()
+
+
+
+3. Python Code - Figure 2B (Country Bubble Chart)
+import pandas as pd
+import matplotlib.pyplot as plt
+from matplotlib import rcParams
+import numpy as np
+import os
+
+# ----------------------------
+# 1. Global Configuration
+# ----------------------------
+rcParams['font.family'] = 'Times New Roman'
+rcParams['font.size'] = 20
+rcParams['axes.linewidth'] = 1.2
+
+# ----------------------------
+# 2. Data Loading
+# ----------------------------
+# UPDATE THIS PATH: Use relative path or command-line arguments for flexibility
+file_path = os.path.join('data', 'country_data.xlsx') 
+
+if not os.path.exists(file_path):
+    raise FileNotFoundError(f"Data file not found at: {file_path}")
+
+df = pd.read_excel(file_path, sheet_name='Sheet1')
+
+# Clean column names (remove whitespace)
+df.columns = df.columns.str.strip()
+
+# Validate columns
+required_cols = ['Country', 'Articles', 'MCP %']
+for col in required_cols:
+    if col not in df.columns:
+        raise ValueError(f"Missing column: {col}")
+
+# Extract data
+countries = df['Country'].astype(str)
+articles = df['Articles'].astype(float)
+mcp = df['MCP %'].astype(float)
+
+# Calculate bubble sizes (normalized area)
+s_min, s_max = 100, 400
+sizes = (articles - articles.min()) / (articles.max() - articles.min() + 1e-8) * (s_max - s_min) + s_min
+
+# ----------------------------
+# 3. Plotting (Vertical Bubble Chart)
+# ----------------------------
+fig, ax = plt.subplots(figsize=(8, 6))
+
+y_positions = np.arange(len(countries))
+x_values = articles
+
+# Draw bubbles
+scatter = ax.scatter(
+    x_values,
+    y_positions,
+    s=sizes,
+    c=mcp,
+    cmap='Reds',
+    alpha=0.85,
+    edgecolor='black',
+    linewidth=0.8
+)
+
+# Axis configuration
+ax.set_yticks(y_positions)
+ax.set_yticklabels(countries)
+ax.set_xlabel('Articles')
+ax.set_ylabel('Country')
+ax.set_xlim(left=0)
+
+# Add black border around the plot
+for spine in ax.spines.values():
+    spine.set_visible(True)
+    spine.set_linewidth(1.2)
+    spine.set_color('black')
+
+# Colorbar
+cbar = plt.colorbar(scatter, ax=ax, pad=0.02, aspect=20)
+cbar.set_label('MCP %', fontsize=20)
+cbar.ax.tick_params(labelsize=20)
+
+plt.tight_layout()
+
+# ----------------------------
+# 4. Save Output
+# ----------------------------
+output_dir = 'output'
+os.makedirs(output_dir, exist_ok=True)
+output_base = os.path.join(output_dir, 'country_bubble_chart')
+
+plt.savefig(output_base + '.tiff', dpi=300, format='tiff', bbox_inches='tight')
+plt.savefig(output_base + '.pdf', dpi=300, format='pdf', bbox_inches='tight')
+
+print(f"✅ Vertical bubble chart saved to: {output_base}")
+plt.show()
+
+
+4. Python Code - Figure 2C (Affiliation Lollipop Chart)
+import pandas as pd
+import matplotlib.pyplot as plt
+from matplotlib import rcParams
+import numpy as np
+import os
+
+# ----------------------------
+# 1. Global Configuration
+# ----------------------------
+rcParams['font.family'] = 'Times New Roman'
+rcParams['font.size'] = 20
+rcParams['axes.linewidth'] = 1.2
+
+# ----------------------------
+# 2. Data Loading
+# ----------------------------
+# UPDATE THIS PATH
+file_path = os.path.join('data', 'affiliation_data.xlsx')
+
+if not os.path.exists(file_path):
+    raise FileNotFoundError(f"Data file not found at: {file_path}")
+
+df = pd.read_excel(file_path, sheet_name='Sheet1')
+df.columns = df.columns.str.strip()
+
+if not {'Affiliation', 'Articles'}.issubset(df.columns):
+    raise ValueError("Excel must contain 'Affiliation' and 'Articles' columns")
+
+# Sort by Articles descending
+df = df.sort_values('Articles', ascending=False).reset_index(drop=True)
+
+affiliations = df['Affiliation']
+articles = df['Articles']
+n = len(df)
+
+# ----------------------------
+# 3. Color Generation
+# ----------------------------
+# Use tab20 for <= 20 items, otherwise use HSV for distinct colors
+if n <= 20:
+    cmap = plt.get_cmap('tab20')
+    colors = [cmap(i) for i in range(n)]
+else:
+    colors = plt.cm.hsv(np.linspace(0, 1, n))
+
+# ----------------------------
+# 4. Plotting (Horizontal Lollipop)
+# ----------------------------
+fig, ax = plt.subplots(figsize=(14, max(5, n * 0.4)))
+
+y_positions = np.arange(n)
+
+# Draw stems (gray lines)
+ax.hlines(y=y_positions, xmin=0, xmax=articles, color='gray', linewidth=1.0, zorder=1)
+
+# Draw heads (colored dots)
+scatter = ax.scatter(
+    articles, y_positions,
+    s=400,
+    c=colors,
+    edgecolor='black',
+    linewidth=0.8,
+    zorder=2
+)
+
+# Add value labels inside dots
+for i in range(n):
+    ax.text(
+        articles.iloc[i],
+        y_positions[i],
+        str(int(articles.iloc[i])),
+        ha='center',
+        va='center',
+        fontsize=12,
+        fontweight='bold',
+        color='black',
+        zorder=3
+    )
+
+# Axis settings
+ax.set_yticks(y_positions)
+ax.set_yticklabels(affiliations)
+ax.set_xlabel('Articles')
+ax.set_ylabel('Affiliation')
+ax.invert_yaxis()  # Highest value at top
+
+# Border styling
+for spine in ax.spines.values():
+    spine.set_visible(True)
+    spine.set_linewidth(1.2)
+    spine.set_color('black')
+
+ax.set_xlim(left=0, right=articles.max() * 1.1)
+plt.tight_layout()
+
+# ----------------------------
+# 5. Save Output
+# ----------------------------
+output_dir = 'output'
+os.makedirs(output_dir, exist_ok=True)
+output_base = os.path.join(output_dir, 'affiliation_lollipop')
+
+plt.savefig(output_base + '.tiff', dpi=300, format='tiff', bbox_inches='tight')
+plt.savefig(output_base + '.pdf', dpi=300, format='pdf', bbox_inches='tight')
+
+print(f"✅ Colored lollipop chart saved to: {output_base}")
+plt.show()
+
+
+5. Python Code - Figure 2D (Sources Lollipop Chart)
+import pandas as pd
+import matplotlib.pyplot as plt
+from matplotlib import rcParams
+import numpy as np
+import os
+
+# ----------------------------
+# 1. Global Configuration
+# ----------------------------
+rcParams['font.family'] = 'Times New Roman'
+rcParams['font.size'] = 20
+rcParams['axes.linewidth'] = 1.2
+
+# ----------------------------
+# 2. Data Loading
+# ----------------------------
+# UPDATE THIS PATH
+file_path = os.path.join('data', 'sources_data.xlsx')
+
+if not os.path.exists(file_path):
+    raise FileNotFoundError(f"Data file not found at: {file_path}")
+
+df = pd.read_excel(file_path, sheet_name='Sheet1')
+df.columns = df.columns.str.strip()
+
+if not {'Sources', 'Articles'}.issubset(df.columns):
+    raise ValueError("Excel must contain 'Sources' and 'Articles' columns")
+
+# Sort descending
+df = df.sort_values('Articles', ascending=False).reset_index(drop=True)
+
+sources = df['Sources']
+articles = df['Articles']
+n = len(df)
+
+# ----------------------------
+# 3. Color Generation
+# ----------------------------
+if n <= 20:
+    cmap = plt.get_cmap('tab20')
+    colors = [cmap(i) for i in range(n)]
+else:
+    colors = plt.cm.hsv(np.linspace(0, 1, n))
+
+# ----------------------------
+# 4. Plotting
+# ----------------------------
+fig, ax = plt.subplots(figsize=(11, max(6, n * 0.45)))
+
+y_positions = np.arange(n)
+
+# Stems
+ax.hlines(y=y_positions, xmin=0, xmax=articles, color='gray', linewidth=1.0, zorder=1)
+
+# Heads
+ax.scatter(
+    articles, y_positions,
+    s=400,
+    c=colors,
+    edgecolor='black',
+    linewidth=0.8,
+    zorder=2
+)
+
+# Labels
+for i in range(n):
+    ax.text(
+        articles.iloc[i],
+        y_positions[i],
+        str(int(articles.iloc[i])),
+        ha='center',
+        va='center',
+        fontsize=12,
+        fontweight='bold',
+        color='black',
+        zorder=3
+    )
+
+# Axis settings
+ax.set_yticks(y_positions)
+ax.set_yticklabels(sources)
+ax.set_xlabel('Articles')
+ax.set_ylabel('Sources')
+ax.invert_yaxis()
+ax.set_xlim(left=0, right=articles.max() * 1.12)
+
+# Border
+for spine in ax.spines.values():
+    spine.set_visible(True)
+    spine.set_linewidth(1.2)
+    spine.set_color('black')
+
+plt.tight_layout()
+
+# ----------------------------
+# 5. Save Output
+# ----------------------------
+output_dir = 'output'
+os.makedirs(output_dir, exist_ok=True)
+output_base = os.path.join(output_dir, 'sources_lollipop')
+
+plt.savefig(output_base + '.tiff', dpi=300, format='tiff', bbox_inches='tight')
+plt.savefig(output_base + '.pdf', dpi=300, format='pdf', bbox_inches='tight')
+
+print(f"✅ Sources lollipop chart saved to: {output_base}")
+plt.show()
+
+
+6. Python Code - Figure 4A (Author-Year Trends)
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+import numpy as np
+import os
+
+# =============================
+# 0. Configuration
+# =============================
+plt.rcParams.update({
+    "font.family": "Arial",
+    "font.size": 20
+})
+sns.set_style("white")  # Remove grid lines
+
+# =============================
+# 1. Data Loading
+# =============================
+# UPDATE THIS PATH
+input_file = os.path.join('data', 'author_trends.xlsx')
+
+if not os.path.exists(input_file):
+    raise FileNotFoundError(f"Data file not found at: {input_file}")
+
+df = pd.read_excel(input_file)
+df['year'] = df['year'].astype(int)
+
+authors = sorted(df['Author'].unique())
+min_year, max_year = df['year'].min(), df['year'].max()
+all_years = np.arange(min_year, max_year + 1)
+
+# =============================
+# 2. Matrix Construction
+# =============================
+freq_matrix = pd.DataFrame(0, index=authors, columns=all_years, dtype=float)
+tcpy_matrix = pd.DataFrame(0.0, index=authors, columns=all_years, dtype=float)
+
+for _, row in df.iterrows():
+    author = row['Author']
+    year = row['year']
+    freq = row['freq']
+    tcpy = row['TCpY'] if not pd.isna(row['TCpY']) else 0
+    freq_matrix.loc[author, year] = freq
+    tcpy_matrix.loc[author, year] = tcpy
+
+# =============================
+# 3. Plotting
+# =============================
+fig, ax = plt.subplots(figsize=(14, 6), dpi=300)
+
+# Color map: Diverging palette for citations
+cmap = sns.diverging_palette(220, 10, as_cmap=True)
+vmin, vmax = tcpy_matrix.min().min(), tcpy_matrix.max().max()
+norm = plt.Normalize(vmin=vmin, vmax=vmax)
+
+# Draw bubbles
+for i, author in enumerate(authors):
+    for j, year in enumerate(all_years):
+        freq = freq_matrix.loc[author, year]
+        tcpy = tcpy_matrix.loc[author, year]
+        if freq > 0:
+            size = freq * 50  # Adjust multiplier for visual balance
+            color = cmap(norm(tcpy))
+            ax.scatter(j, i, s=size, c=[color], edgecolors='black', linewidth=0.5, alpha=0.9)
+
+# =============================
+# 4. Axis Configuration
+# =============================
+ax.set_yticks(range(len(authors)))
+ax.set_yticklabels(authors, fontsize=20)
+ax.set_xticks(range(len(all_years)))
+ax.set_xticklabels(all_years, fontsize=20, rotation=45)
+ax.set_xlabel('Year', fontsize=20)
+ax.set_ylabel('Author', fontsize=20)
+ax.invert_yaxis()
+
+# =============================
+# 5. Colorbar (TCpY)
+# =============================
+sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
+sm.set_array([])
+cbar = plt.colorbar(sm, ax=ax, shrink=0.8, pad=0.02)
+cbar.set_label('Mean citations per year (TCpY)', fontsize=20)
+
+# =============================
+# 6. Size Legend (Publications)
+# =============================
+# Create a secondary axis for the size legend
+sizes_legend = [1, 2, 3, 4]  # Adjust based on max frequency
+ax_size = fig.add_axes([0.92, 0.1, 0.02, 0.3])
+
+for idx, s in enumerate(sizes_legend):
+    ax_size.scatter(0, idx, s=s*30, color='gray', edgecolors='black', linewidth=0.5)
+
+ax_size.set_ylim(-0.5, len(sizes_legend)-0.5)
+ax_size.set_yticks(range(len(sizes_legend)))
+ax_size.set_yticklabels([str(s) for s in sizes_legend], fontsize=20)
+ax_size.set_xlim(-0.1, 0.1)
+ax_size.set_xticks([])
+ax_size.set_title('Publications\nper year', fontsize=20, pad=10)
+ax_size.axis('off') # Hide axis lines for the legend box
+
+# =============================
+# 7. Styling
+# =============================
+for spine in ax.spines.values():
+    spine.set_visible(True)
+    spine.set_color('black')
+    spine.set_linewidth(1.2)
+
+plt.tight_layout(rect=[0, 0, 0.9, 1])
+
+# =============================
+# 8. Save Output
+# =============================
+output_dir = 'output'
+os.makedirs(output_dir, exist_ok=True)
+output_base = os.path.join(output_dir, 'author_dot_plot_trends')
+
+fig.savefig(f"{output_base}.tiff", dpi=300, format='tiff')
+fig.savefig(f"{output_base}.pdf", dpi=300, format='pdf')
+
+print(f"✅ Author trend plot saved to: {output_base}")
+plt.show()
+
+
+7. Python Code - Figure 7A (Top Papers)
+import pandas as pd
+import matplotlib.pyplot as plt
+import numpy as np
+from matplotlib.colors import LinearSegmentedColormap
+from matplotlib.lines import Line2D
+from pathlib import Path
+import os
+
+# ----------------------------
+# 1. Data Loading
+# ----------------------------
+# UPDATE THIS PATH
+file_path = os.path.join('data', 'top_papers.xlsx')
+
+if not os.path.exists(file_path):
+    raise FileNotFoundError(f"Data file not found at: {file_path}")
+
+df = pd.read_excel(file_path, sheet_name=0)
+
+required_cols = ['Paper', 'Global Total Citations', 'Normalized TC', 'IF']
+for col in required_cols:
+    if col not in df.columns:
+        raise ValueError(f"Missing column: '{col}'")
+
+# Sort by Total Citations
+df = df.sort_values('Global Total Citations', ascending=False).reset_index(drop=True)
+y_positions = range(len(df))
+
+# ----------------------------
+# 2. Configuration
+# ----------------------------
+plt.rcParams['font.family'] = 'Arial'
+plt.rcParams['font.size'] = 20
+
+# ----------------------------
+# 3. Bubble Sizing (Normalized TC)
+# ----------------------------
+norm_tc = df['Normalized TC']
+size_min_vis, size_max_vis = 60, 360
+sizes = np.interp(norm_tc, (norm_tc.min(), norm_tc.max()), (size_min_vis, size_max_vis))
+
+# ----------------------------
+# 4. Color Mapping (IF)
+# ----------------------------
+if_values = df['IF'].values
+cmap = LinearSegmentedColormap.from_list("custom", ["#41BFEA", "#f26dc0"])
+
+# ----------------------------
+# 5. Plotting
+# ----------------------------
+fig, ax = plt.subplots(figsize=(5, 8))
+
+scatter = ax.scatter(
+    x=df['Global Total Citations'],
+    y=y_positions,
+    s=sizes,
+    c=if_values,
+    cmap=cmap,
+    edgecolors='k',
+    linewidth=0.6,
+    alpha=0.85
+)
+
+# Y-axis: Paper Titles
+ax.set_yticks(y_positions)
+ax.set_yticklabels(df['Paper'], fontsize=12)
+
+# Labels
+ax.set_xlabel('Total Global Citations', fontsize=20)
+ax.set_ylabel('Documents', fontsize=20)
+ax.set_title('Top Papers by Total Global Citations and IF', fontsize=20, fontweight='bold')
+
+# Styling
+ax.grid(False)
+for spine in ax.spines.values():
+    spine.set_visible(True)
+    spine.set_color('black')
+    spine.set_linewidth(1.0)
+
+# Colorbar
+cbar = plt.colorbar(scatter, ax=ax, pad=0.02, shrink=0.8)
+cbar.set_label('Impact Factor (IF)', fontsize=20)
+cbar.ax.tick_params(labelsize=20)
+
+# ----------------------------
+# 6. Size Legend (Normalized TC)
+# ----------------------------
+legend_vals_raw = [norm_tc.min(), norm_tc.median(), norm_tc.max()]
+legend_vals = sorted(list(set(np.round(legend_vals_raw, 2))))
+legend_sizes = np.interp(legend_vals, (norm_tc.min(), norm_tc.max()), (size_min_vis, size_max_vis))
+
+legend_elements = []
+for val, area in zip(legend_vals, legend_sizes):
+    marker_size = np.sqrt(area) * 0.8
+    legend_elements.append(
+        Line2D([0], [0], marker='o', color='w',
+               label=f'{val:.2f}',
+               markerfacecolor='gray',
+               markeredgecolor='k',
+               markersize=marker_size,
+               linewidth=0)
+    )
+
+ax.legend(
+    handles=legend_elements,
+    title='Normalized TC',
+    title_fontsize=15,
+    fontsize=15,
+    loc='upper left',
+    bbox_to_anchor=(1.3, 1.0),
+    frameon=True,
+    fancybox=False,
+    shadow=False
+)
+
+# ----------------------------
+# 7. Save Output
+# ----------------------------
+output_dir = Path('output')
+output_dir.mkdir(parents=True, exist_ok=True)
+output_file = output_dir / "TopPapers_Citations_IF"
+
+plt.savefig(output_file.with_suffix(".tiff"), dpi=300, bbox_inches='tight', facecolor='white')
+plt.savefig(output_file.with_suffix(".pdf"), bbox_inches='tight', facecolor='white')
+
+print(f"✅ Top papers chart saved to: {output_file}")
+plt.show()
+
+
+
